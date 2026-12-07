@@ -23,7 +23,7 @@ class DatabaseTests(unittest.TestCase):
         self.check("GET course", "Networking")
         self.check("SET course Capstone", "OK")
         self.check("GET course", "Capstone")
-        self.check("GET classroom", "(nil)")
+        self.check("GET classroom", "")
         self.assertTrue(self.path.exists())
 
     def test_restart_append_only(self):
@@ -40,12 +40,12 @@ class DatabaseTests(unittest.TestCase):
         self.check("DEL homework", "1")
         self.check("EXISTS homework", "0")
         self.db = Database(self.path)
-        self.check("GET homework", "(nil)")
+        self.check("GET homework", "")
 
     def test_multiple_and_range(self):
         self.check("MSET science 90 english 88 math 95", "OK")
-        self.check("MGET english math science", "88 95 90")
-        self.check("RANGE english math", "english math")
+        self.check("MGET english math science", "88\n95\n90")
+        self.check("RANGE english math", "english\nmath\nEND")
 
     def test_expiration(self):
         self.check("SET parkingpass active", "OK")
@@ -54,7 +54,7 @@ class DatabaseTests(unittest.TestCase):
         self.check("TTL parkingpass", "1")
         time.sleep(1.05)
         self.db = Database(self.path)
-        self.check("GET parkingpass", "(nil)")
+        self.check("GET parkingpass", "")
         self.check("TTL parkingpass", "-2")
 
     def test_transactions(self):
@@ -86,8 +86,8 @@ class DatabaseTests(unittest.TestCase):
         self.check("LPUSH playlist Tonight", "2")
         self.check("RPUSH playlist Hello", "3")
         self.db = Database(self.path)
-        self.check("LRANGE playlist 0 -1", "Tonight Rush Hello")
-        self.check("LRANGE playlist 1 2", "Rush Hello")
+        self.check("LRANGE playlist 0 -1", "Tonight\nRush\nHello")
+        self.check("LRANGE playlist 1 2", "Rush\nHello")
 
     def test_counter_and_flush(self):
         self.check("INCR assignments", "1")
@@ -95,7 +95,7 @@ class DatabaseTests(unittest.TestCase):
         self.check("DECR assignments", "1")
         self.check("FLUSHDB", "OK")
         self.db = Database(self.path)
-        self.check("GET assignments", "(nil)")
+        self.check("GET assignments", "")
 
     def test_cli(self):
         script = Path(__file__).resolve().with_name("main.py")

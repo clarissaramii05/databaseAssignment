@@ -162,20 +162,26 @@ class Database:
             values = []
             for key in args:
                 values.append(self.string(key))
-            return " ".join(values)
+            return "\n".join(values)
         if command == "RANGE":
             require(args, 2)
             keys = []
             start, end = args
+            if start == '""':
+                start = ""
+            if end == '""':
+                end = ""
             for entry in self.entries:
                 key = entry[0]
-                if start <= key <= end and self.get_entry(key) is not None:
+                in_range = (not start or start <= key) and (not end or key <= end)
+                if in_range and self.get_entry(key) is not None:
                     keys.append(key)
             keys.sort()
-            return " ".join(keys)
+            keys.append("END")
+            return "\n".join(keys)
         if command in ("HSET", "HGET", "HGETALL"):
             return self.hash_command(command, args)
-        if command in ("LPUSH", "RPUSH", "LRANGE"):
+        if command in ("LPUSH", "RPUSH", "LRANGE", "LPOP"):
             return self.list_command(command, args)
         if command in ("GET", "DEL", "EXISTS", "EXPIRE", "TTL", "INCR", "DECR"):
             return self.key_command(command, args)
@@ -189,6 +195,8 @@ class Database:
         key = args[0]
         entry = self.get_entry(key)
         if command == "GET":
+            if entry is None:
+                return ""
             return self.string(key)
         if command == "EXISTS":
             if entry is None:
@@ -261,10 +269,14 @@ class Database:
     def list_command(self, command, args):
         if command == "LRANGE":
             require(args, 3)
+        elif command == "LPOP":
+            require(args, 1)
         else:
             require(args, 2)
+
         key = args[0]
         values, deadline = self.collection(key, "list")
+
         if command == "LRANGE":
             start, stop = int(args[1]), int(args[2])
             length = len(values)
@@ -274,11 +286,23 @@ class Database:
                 stop = length + stop
             if stop < 0 or start > stop:
                 return ""
-            return " ".join(values[start:stop + 1])
+            return "\n".join(values[start:stop + 1])
+
+        if command == "LPOP":
+            if not values:
+                return MISSING
+            value = values.pop(0)
+            if values:
+                self.put(key, "list", values, deadline)
+            else:
+                self.change([["delete", key]])
+            return value
+
         if command == "LPUSH":
             values.insert(0, args[1])
         else:
             values.append(args[1])
+
         self.put(key, "list", values, deadline)
         return str(len(values))
 
